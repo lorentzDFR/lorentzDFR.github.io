@@ -8,6 +8,10 @@
 {% if page.hide_publication_media %}
   {% assign hide_publication_media = true %}
 {% endif %}
+{% assign figure_pdf_url = null %}
+{% if entry.figure_pdf and is_about_page and hide_publication_media != true %}
+  {% assign figure_pdf_url = entry.figure_pdf | prepend: '/assets/pdf/' | relative_url %}
+{% endif %}
 
 {% assign thumb_col_class = 'col col-sm-2 abbr' %}
 {% assign content_col_class = 'col-sm-8' %}
@@ -45,18 +49,20 @@
       {% endif %}
       {% if entry.preview %}
         {% if entry.preview contains '://' %}
-          <img class="preview z-depth-1 rounded" src="{{ entry.preview }}">
+          <img class="preview z-depth-1 rounded" src="{{ entry.preview }}" alt="{{ entry.title | escape }}">
         {% else %}
           {% assign entry_path = entry.preview | prepend: '/assets/img/publication_preview/' %}
+          {% assign zoom_path = entry.preview_zoom | default: entry.preview | prepend: '/assets/img/publication_preview/' %}
+          {% capture preview_sizes %}(min-width: {{ site.max_width }}) 360px, (min-width: 576px) 42vw, 95vw{% endcapture %}
           {%
             include figure.liquid
             loading="eager"
             path=entry_path
-            sizes = "200px"
+            sizes=preview_sizes
             class="preview z-depth-1 rounded"
             zoomable=true
-            avoid_scaling=true
-            alt=entry.preview
+            zoom_src=zoom_path
+            alt=entry.title
           %}
         {% endif %}
       {% endif %}
@@ -73,6 +79,7 @@
     <!-- Author -->
     <div class="author">
       {% assign author_array_size = entry.author_array | size %}
+      {% assign equal_contributor_count = entry.equal_contributors | default: 0 | plus: 0 %}
 
       {% assign author_array_limit = author_array_size %}
       {% if site.max_author_limit and author_array_size > site.max_author_limit %}
@@ -83,6 +90,9 @@
         {% assign author_is_self = false %}
         {%- assign author_last_name = author.last | regex_replace: '[*∗†‡§¶‖&^]', '' -%}
         {%- assign author_last_html = author.last | regex_replace: '([*∗†‡§¶‖&^]+)', '<sup>\1</sup>' -%}
+        {% if forloop.index <= equal_contributor_count %}
+          {% assign author_last_html = author_last_html | append: '<sup>*</sup>' %}
+        {% endif %}
         {% if site.scholar.last_name contains author_last_name %}
           {% if site.scholar.first_name contains author.first %}
             {% assign author_is_self = true %}
@@ -175,7 +185,7 @@
     {% if entry.type == 'article' %}
       {% capture entrytype %}<em>{{ entry.journal }}</em>{% endcapture %}
     {% elsif proceedings contains entry.type %}
-      {% capture entrytype %}<em>In {{ entry.booktitle }}</em>{% endcapture %}
+      {% assign entrytype = entry.booktitle | escape %}
     {% elsif thesis contains entry.type %}
       {% capture entrytype %}<em>{{ entry.school }}</em>{% endcapture %}
     {% else %}
@@ -183,7 +193,9 @@
     {% endif %}
     {% assign entryyear = '' %}
     {% if entry.year %}
-      {% capture entryyear %}{{ " " }}{{ entry.year }}{% endcapture %}
+      {% unless proceedings contains entry.type and entry.booktitle contains entry.year %}
+        {% assign entryyear = entry.year %}
+      {% endunless %}
     {% endif %}
     {% if entry.location %}
       {% capture entrytype %}{{ entrytype }}{{ ", " }}{{ entry.location }}{% endcapture %}
@@ -203,6 +215,9 @@
     <div class="periodical">
       {{ entry.note | strip }}
     </div>
+    {% if equal_contributor_count > 0 %}
+      <div class="periodical"><sup>*</sup> Equal contribution.</div>
+    {% endif %}
 
     <!-- Links/Buttons -->
     <div class="links">
@@ -218,7 +233,7 @@
         <a href="https://doi.org/{{ entry.doi }}" class="btn btn-sm z-depth-0" role="button">DOI</a>
       {% endif %}
       {% if entry.arxiv %}
-        <a href="http://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0" role="button">arXiv</a>
+        <a href="https://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0" role="button">arXiv</a>
       {% endif %}
       {% if entry.hal %}
         <a href="https://hal.science/{{ entry.hal }}" class="btn btn-sm z-depth-0" role="button">HAL</a>
@@ -257,6 +272,9 @@
       {% endif %}
       {% if entry.code %}
         <a href="{{ entry.code }}" class="btn btn-sm z-depth-0" role="button">Code</a>
+      {% endif %}
+      {% if figure_pdf_url %}
+        <a href="{{ figure_pdf_url }}" class="btn btn-sm z-depth-0" role="button">Figure (PDF)</a>
       {% endif %}
       {% if entry.poster and hide_publication_media != true %}
         {% if entry.poster contains '://' %}
